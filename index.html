@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>감량 식단 플랜</title>
+<meta name="claude:search" content="개인 감량 식단 기록 페이지. 운동하는 날과 안 하는 날을 고르고, 아침·점심·저녁·간식을 열어 음식 버튼을 누르면 칼로리와 탄수·단백질·지방이 끼니별·하루 전체로 실시간 계산되고 남은 양이 표시된다. 모바일 카드형 칼로리 계산기, 식단 트래커."><style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1c1c1a;--mut:#6b6a66;--line:#e6e4de;--acc:#e0552b;--ok:#2f7d5b;--chip:#f0eee8;--bad:#c62f2f}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1e1e1c;--ink:#efede8;--mut:#9a988f;--line:#2e2d2a;--acc:#ff7a4d;--ok:#5cc394;--chip:#2a2926;--bad:#ff6b6b}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px 14px 48px}button{font:inherit;color:inherit;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}.mut{color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.tabs{display:flex;gap:6px;background:var(--chip);padding:4px;border-radius:12px;margin-bottom:12px}
+.tabs button{flex:1;border:0;background:transparent;color:var(--mut);font-weight:700;padding:11px;border-radius:9px}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+</style>
+<div class="tabs" role="tablist">
+<button role="tab" data-day="train">운동하는 날</button>
+<button role="tab" data-day="rest">안 하는 날</button>
+</div>
+
+<style>
+.sum{display:grid;gap:12px}
+.row .top{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.row .top b{font-size:17px}.row .left{font-weight:700;color:var(--ok)}.row .left.over{color:var(--bad)}
+.bar{height:8px;background:var(--chip);border-radius:6px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:6px}
+</style>
+<div class="card sum" id="sum"></div>
+
+<style>
+.meal{padding:0;overflow:hidden}
+.mh{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;background:transparent;padding:14px;text-align:left}
+.mh .n{font-weight:800;font-size:17px}.mh .s{font-size:13px;color:var(--mut);text-align:right}
+.mh .s b{color:var(--ink);font-size:15px}.mh .ar{color:var(--mut);transition:transform .15s}
+.meal.open .ar{transform:rotate(90deg)}
+.mb{display:none;border-top:1px solid var(--line);padding:12px 14px 14px}.meal.open .mb{display:block}
+.added{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;min-height:20px}
+.added .it{display:flex;align-items:center;gap:4px;background:var(--chip);border-radius:20px;padding:3px 4px 3px 10px;font-size:14px}
+.added .it button{border:0;background:var(--card);border-radius:50%;width:26px;height:26px;line-height:1;font-weight:700}
+.foods{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.foods button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 8px;text-align:left;font-size:14px;font-weight:600}
+.foods button span{display:block;font-weight:400;font-size:12px;color:var(--mut)}
+.foods button:active{background:var(--chip)}
+</style>
+<div id="meals"></div>
+
+<style>.reset{width:100%;border:1px solid var(--line);background:transparent;border-radius:12px;padding:12px;color:var(--mut);margin-top:6px}</style>
+<button class="reset" id="reset">오늘 기록 초기화</button>
+<p class="mut" id="confirm" hidden></p>
+<p class="mut">영양 수치는 일반값 추정이라 라벨과 조금 다를 수 있음. 기록은 날짜별로 이 기기 브라우저에만 저장됨.</p>
+</main>
+
+<script>
+const TARGET={train:{kcal:2200,c:235,p:170,f:65},rest:{kcal:2000,c:180,p:170,f:60}};
+// [id, 이름, kcal, 탄, 단, 지]
+const FOODS=[
+["yog","요거트 세트",285,28,20,11],["chk","닭가슴살 200g",220,0,46,3],["pork","목전지 300g",540,0,57,33],
+["beef","다짐육 1/3",415,0,28,33],["egg","계란 1개",75,0,6,5],["whey","프로틴 1스쿱",105,1,21,2],
+["rice","백미밥 100g",150,33,3,0],["brown","현미밥 100g",150,32,3,1],["pot","감자 100g",77,17,2,0],
+["ban","바나나 1개",90,23,1,0],["kim","김치 50g",15,2,1,0]];
+const F=Object.fromEntries(FOODS.map(([id,n,kcal,c,p,f])=>[id,{n,kcal,c,p,f}]));
+const MEALS=[["b","아침"],["l","점심"],["d","저녁"],["s","간식"]];
+const K=[["kcal","칼로리","kcal"],["c","탄수","g"],["p","단백질","g"],["f","지방","g"]];
+
+const today=new Date().toLocaleDateString("sv");
+const KEY="diet-"+today;
+let st={day:"train",meals:{b:{},l:{},d:{},s:{}},open:"b"};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.meals)st=s;else{const d=localStorage.getItem("diet-day");if(d)st.day=d}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st));localStorage.setItem("diet-day",st.day)}catch(e){}}
+
+function total(items){const t={kcal:0,c:0,p:0,f:0};for(const id in items)for(const[k]of K)t[k]+=F[id][k]*items[id];return t}
+
+function render(){
+ document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.day===st.day));
+ const tg=TARGET[st.day],all={kcal:0,c:0,p:0,f:0};
+ const per=MEALS.map(([m])=>{const t=total(st.meals[m]);for(const[k]of K)all[k]+=t[k];return t});
+ document.getElementById("sum").innerHTML=K.map(([k,label,u])=>{
+  const eat=Math.round(all[k]),left=tg[k]-eat;
+  return `<div class="row"><div class="top"><span>${label} <b>${eat.toLocaleString()}</b> / ${tg[k].toLocaleString()}${u}</span>
+  <span class="left ${left<0?"over":""}">${left<0?`${(-left).toLocaleString()}${u} 초과`:`${left.toLocaleString()}${u} 남음`}</span></div>
+  <div class="bar"><i style="width:${Math.min(100,eat/tg[k]*100)}%"></i></div></div>`}).join("");
+ document.getElementById("meals").innerHTML=MEALS.map(([m,name],i)=>{
+  const t=per[i],items=st.meals[m];
+  return `<div class="card meal ${st.open===m?"open":""}">
+  <button class="mh" data-open="${m}"><span class="n">${name}</span>
+  <span class="s"><b>${Math.round(t.kcal)}kcal</b><br>탄 ${Math.round(t.c)} · 단 ${Math.round(t.p)} · 지 ${Math.round(t.f)}</span><span class="ar">›</span></button>
+  <div class="mb"><div class="added">${Object.keys(items).length?Object.entries(items).map(([id,n])=>
+   `<span class="it">${F[id].n}${n>1?` ×${n}`:""}<button data-rm="${m}:${id}" aria-label="${F[id].n} 하나 빼기">−</button></span>`).join(""):'<span class="mut">아래 음식을 눌러 추가</span>'}</div>
+  <div class="foods">${FOODS.map(([id,n,kcal,c,p,f])=>`<button data-add="${m}:${id}">${n}<span>${kcal}kcal · 단 ${p}</span></button>`).join("")}</div></div></div>`}).join("");
+}
+
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.day){st.day=b.dataset.day}
+ else if(b.dataset.open){st.open=st.open===b.dataset.open?null:b.dataset.open}
+ else if(b.dataset.add){const[m,id]=b.dataset.add.split(":");st.meals[m][id]=(st.meals[m][id]||0)+1}
+ else if(b.dataset.rm){const[m,id]=b.dataset.rm.split(":");if(--st.meals[m][id]<=0)delete st.meals[m][id]}
+ else if(b.id==="reset"){
+  if(b.dataset.armed){st.meals={b:{},l:{},d:{},s:{}};delete b.dataset.armed;b.textContent="오늘 기록 초기화"}
+  else{b.dataset.armed=1;b.textContent="한 번 더 누르면 초기화";return}
+ }else return;
+ save();render();
+});
+render();
+</script>
+</body>
+</html>
