@@ -17,6 +17,25 @@ main{max-width:560px;margin:0 auto;padding:16px 14px 48px}button{font:inherit;co
 <main>
 
 <style>
+.dbar{display:flex;gap:6px;align-items:center;margin-bottom:10px}
+.dbar button{border:1px solid var(--line);background:var(--card);border-radius:10px;width:44px;height:44px;font-size:20px;font-weight:700}
+.dbar input{flex:1;min-width:0;height:44px;font:inherit;font-weight:700;text-align:center;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px}
+</style>
+<div class="dbar"><button data-mv="-1" aria-label="전날">‹</button><input type="date" id="date" aria-label="날짜"><button data-mv="1" aria-label="다음날">›</button></div>
+
+<style>
+.wt form{display:flex;gap:6px;margin:8px 0}
+.wt input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.wt form button{border:0;background:var(--acc);color:#fff;font-weight:700;border-radius:10px;padding:0 16px}
+.wt svg{width:100%;height:auto;display:block}.wt .ax{fill:var(--mut);font-size:11px}
+</style>
+<div class="card wt">
+<b>아침 공복 체중</b> <span class="mut" id="wnow"></span>
+<form id="wform"><input id="wkg" type="number" inputmode="decimal" step="0.1" min="20" max="300" placeholder="체중 (kg)" aria-label="이 날 아침 공복 체중 kg" required><button>저장</button></form>
+<div id="wchart"></div>
+</div>
+
+<style>
 .tabs{display:flex;gap:6px;background:var(--chip);padding:4px;border-radius:12px;margin-bottom:12px}
 .tabs button{flex:1;border:0;background:transparent;color:var(--mut);font-weight:700;padding:11px;border-radius:9px}
 .tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
@@ -36,18 +55,6 @@ main{max-width:560px;margin:0 auto;padding:16px 14px 48px}button{font:inherit;co
 <div class="card sum" id="sum"></div>
 
 <style>
-.wt form{display:flex;gap:6px;margin:8px 0}
-.wt input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
-.wt form button{border:0;background:var(--acc);color:#fff;font-weight:700;border-radius:10px;padding:0 16px}
-.wt svg{width:100%;height:auto;display:block}.wt .ax{fill:var(--mut);font-size:11px}
-</style>
-<div class="card wt">
-<b>아침 공복 체중</b> <span class="mut" id="wnow"></span>
-<form id="wform"><input id="wkg" type="number" inputmode="decimal" step="0.1" min="20" max="300" placeholder="오늘 체중 (kg)" aria-label="오늘 아침 공복 체중 kg" required><button>저장</button></form>
-<div id="wchart"></div>
-</div>
-
-<style>
 .meal{padding:0;overflow:hidden}
 .mh{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;background:transparent;padding:14px;text-align:left}
 .mh .n{font-weight:800;font-size:17px}.mh .s{font-size:13px;color:var(--mut);text-align:right}
@@ -65,9 +72,9 @@ main{max-width:560px;margin:0 auto;padding:16px 14px 48px}button{font:inherit;co
 <div id="meals"></div>
 
 <style>.reset{width:100%;border:1px solid var(--line);background:transparent;border-radius:12px;padding:12px;color:var(--mut);margin-top:6px}</style>
-<button class="reset" id="reset">오늘 기록 초기화</button>
+<button class="reset" id="reset">이 날 기록 초기화</button>
 <p class="mut" id="confirm" hidden></p>
-<p class="mut">영양 수치는 일반값 추정이라 라벨과 조금 다를 수 있음. 버튼 기록과 체중은 이 기기 브라우저에 저장되고, ✦ 표시는 Claude에게 말한 음식을 Claude가 계산해 올린 것.</p>
+<p class="mut">영양 수치는 일반값 추정이라 라벨과 조금 다를 수 있음. 체중과 ✦ 기록은 페이지 저장공간에, 버튼 기록은 이 기기 브라우저에 저장되고, ✦ 표시는 Claude에게 말한 음식을 Claude가 계산해 올린 것.</p>
 </main>
 
 <script>
@@ -82,23 +89,29 @@ const F=Object.fromEntries(FOODS.map(([id,n,kcal,c,p,f])=>[id,{n,kcal,c,p,f}]));
 const MEALS=[["b","아침"],["l","점심"],["d","저녁"],["s","간식"]];
 const K=[["kcal","칼로리","kcal"],["c","탄수","g"],["p","단백질","g"],["f","지방","g"]];
 
-const today=new Date().toLocaleDateString("sv");
-const KEY="diet-"+today;
-let st={day:"train",meals:{b:{},l:{},d:{},s:{}},open:"b"};
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.meals)st=s;else{const d=localStorage.getItem("diet-day");if(d)st.day=d}}catch(e){}
+let today=new Date().toLocaleDateString("sv"),KEY,st;
+function load(){KEY="diet-"+today;st={day:"train",meals:{b:{},l:{},d:{},s:{}},open:"b"};
+ try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.meals)st=s;else{const d=localStorage.getItem("diet-day");if(d)st.day=d}}catch(e){}}
+load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st));localStorage.setItem("diet-day",st.day)}catch(e){}}
 
 // Claude가 채팅에서 받은 음식: db "log" 컬렉션, {date,meal,name,kcal,c,p,f}
-let extra=[],db=null;
-(async()=>{db=await claude.use("db");if(!db)return;
- db.collection("log").where("date","==",today).onSnapshot(q=>{extra=q.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{})})();
+let extra=[],db=null,unsub=null;
+function subLog(){if(!db)return;if(unsub)unsub();extra=[];
+ unsub=db.collection("log").where("date","==",today).onSnapshot(q=>{extra=q.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{})}
+(async()=>{db=await claude.use("db");if(!db)return;subLog();
+ // 체중은 db "weight/<날짜>" {kg}에 영구 저장; 이 기기에만 있던 기록은 처음 한 번 옮겨 둠
+ let moved=false;
+ db.collection("weight").onSnapshot(q=>{const have={};for(const d of q.docs)have[d.id]=d.data().kg;
+  if(!moved&&!q.metadata.fromCache){moved=true;for(const k in W)if(!(k in have))db.collection("weight").doc(k).set({kg:W[k]}).catch(()=>{})}
+  Object.assign(W,have);try{localStorage.setItem("diet-weight",JSON.stringify(W))}catch(e){}renderW()},()=>{})})();
 const esc=v=>String(v).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 
 // 체중: {날짜: kg}
 let W={};try{W=JSON.parse(localStorage.getItem("diet-weight"))||{}}catch(e){}
 function renderW(){
  const d=Object.keys(W).sort().slice(-30);
- document.getElementById("wnow").textContent=W[today]?`오늘 ${W[today]}kg`:"";
+ document.getElementById("wnow").textContent=W[today]?`${W[today]}kg`:"";
  const box=document.getElementById("wchart");
  if(d.length<2){box.innerHTML='<p class="mut">2일 이상 기록하면 그래프가 보여요.</p>';return}
  const v=d.map(k=>W[k]),lo=Math.min(...v)-0.5,hi=Math.max(...v)+0.5,w=320,h=140,px=34,py=12;
@@ -116,13 +129,19 @@ document.getElementById("wform").addEventListener("submit",e=>{
  e.preventDefault();const kg=Math.round(parseFloat(document.getElementById("wkg").value)*10)/10;
  if(!(kg>=20&&kg<=300))return;
  W[today]=kg;try{localStorage.setItem("diet-weight",JSON.stringify(W))}catch(e){}
+ if(db)db.collection("weight").doc(today).set({kg}).catch(()=>{});
  document.getElementById("wkg").value="";renderW();
 });
 renderW();
 
 function total(items){const t={kcal:0,c:0,p:0,f:0};for(const id in items)for(const[k]of K)t[k]+=F[id][k]*items[id];return t}
 
+const dateEl=document.getElementById("date");
+function goDate(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return;today=d;load();subLog();render();renderW()}
+dateEl.addEventListener("change",()=>goDate(dateEl.value));
+
 function render(){
+ dateEl.value=today;
  document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.day===st.day));
  const tg=TARGET[st.day],all={kcal:0,c:0,p:0,f:0};
  const per=MEALS.map(([m])=>{const t=total(st.meals[m]);for(const x of extra)if(x.meal===m)for(const[k]of K)t[k]+=+x[k]||0;for(const[k]of K)all[k]+=t[k];return t});
@@ -144,13 +163,14 @@ function render(){
 
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.mv){const d=new Date(today+"T12:00");d.setDate(d.getDate()+ +b.dataset.mv);goDate(d.toLocaleDateString("sv"));return}
  if(b.dataset.day){st.day=b.dataset.day}
  else if(b.dataset.open){st.open=st.open===b.dataset.open?null:b.dataset.open}
  else if(b.dataset.add){const[m,id]=b.dataset.add.split(":");st.meals[m][id]=(st.meals[m][id]||0)+1}
  else if(b.dataset.xrm){db&&db.collection("log").doc(b.dataset.xrm).delete().catch(()=>{});return}
  else if(b.dataset.rm){const[m,id]=b.dataset.rm.split(":");if(--st.meals[m][id]<=0)delete st.meals[m][id]}
  else if(b.id==="reset"){
-  if(b.dataset.armed){st.meals={b:{},l:{},d:{},s:{}};if(db)for(const x of extra)db.collection("log").doc(x.id).delete().catch(()=>{});delete b.dataset.armed;b.textContent="오늘 기록 초기화"}
+  if(b.dataset.armed){st.meals={b:{},l:{},d:{},s:{}};if(db)for(const x of extra)db.collection("log").doc(x.id).delete().catch(()=>{});delete b.dataset.armed;b.textContent="이 날 기록 초기화"}
   else{b.dataset.armed=1;b.textContent="한 번 더 누르면 초기화";return}
  }else return;
  save();render();
